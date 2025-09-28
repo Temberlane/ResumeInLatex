@@ -1,0 +1,57 @@
+name: Compile LaTeX Resume and Upload to Google Drive
+
+on:
+  push:
+    branches: [ main, master ]
+    paths: [ '*.tex' ]
+  pull_request:
+    branches: [ main, master ]
+    paths: [ '*.tex' ]
+  workflow_dispatch:
+
+jobs:
+  compile-and-upload:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Compile LaTeX to PDF
+      uses: xu-cheng/latex-action@v3
+      with:
+        root_file: resume.tex
+        args: -pdf -file-line-error -halt-on-error -interaction=nonstopmode
+
+    - name: Set up Python for Google Drive upload
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.x'
+
+    - name: Install Google Drive dependencies
+      run: |
+        pip install google-api-python-client google-auth google-auth-httplib2
+
+    - name: Upload to Google Drive
+      env:
+        GOOGLE_DRIVE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_OAUTH_CLIENT_ID }}
+        GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_OAUTH_CLIENT_SECRET }}
+        GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN }}
+        GOOGLE_DRIVE_OAUTH_TOKEN_URI: ${{ secrets.GOOGLE_DRIVE_OAUTH_TOKEN_URI }}
+        GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+      run: |
+        if [ -z "$GOOGLE_DRIVE_OAUTH_CLIENT_ID" ] || [ -z "$GOOGLE_DRIVE_OAUTH_CLIENT_SECRET" ] || [ -z "$GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN" ] || [ -z "$GOOGLE_DRIVE_FOLDER_ID" ]; then
+          echo "::warning::Google Drive OAuth credentials or folder ID not set. Skipping upload."
+          echo "::notice::To enable Google Drive upload, please set the GOOGLE_DRIVE_OAUTH_CLIENT_ID, GOOGLE_DRIVE_OAUTH_CLIENT_SECRET, GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN, and GOOGLE_DRIVE_FOLDER_ID secrets."
+          echo "::notice::See .github/GOOGLE_DRIVE_SETUP.md for setup instructions."
+        else
+          echo "::notice::Uploading to Google Drive..."
+          python .github/scripts/upload_to_drive.py resume.pdf
+        fi
+
+    - name: Upload PDF as artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: resume-pdf
+        path: resume.pdf
+        retention-days: 30
