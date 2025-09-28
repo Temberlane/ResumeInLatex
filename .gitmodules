@@ -1,0 +1,3 @@
+[submodule "resumes/jakes"]
+	path = resumes/jakes
+	url = https://github.com/jakegut/resume.git
